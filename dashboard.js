@@ -1,67 +1,152 @@
-const ws = new WebSocket("wss://real-time-backend-46tv.onrender.com/ws");
 
-ws.onopen = () => {
-    console.log("WebSocket connected")
-}
 
-function formatNumber(value) {
-    return value.toLocaleString()
-}
 
-function formatRevenue(value) {
-    return "₹" + value.toLocaleString(undefined, { maximumFractionDigits: 2 })
-}
+document.addEventListener("DOMContentLoaded", () => {
 
-function formatLatency(value) {
-    return (value * 1000).toFixed(2) + " ms"
-}
+    const WS_URL = "wss://real-time-backend-46tv.onrender.com/ws";
+    const CONFIG_URL = "https://real-time-backend-46tv.onrender.com/config";
 
-ws.onmessage = (event) => {
+    let ws = null;
 
-    const data = JSON.parse(event.data)
+    function connectWebSocket() {
 
-    document.getElementById("gen").innerText =
-        formatNumber(data.events_generated)
+        console.log("Connecting to WebSocket...");
 
-    document.getElementById("proc").innerText =
-        formatNumber(data.events_processed)
+        ws = new WebSocket(WS_URL);
 
-    document.getElementById("queue").innerText =
-        formatNumber(data.queue_backlog)
+        ws.onopen = () => {
+            console.log("WebSocket connected");
+        };
 
-    document.getElementById("rev").innerText =
-        formatRevenue(data.revenue)
-    document.getElementById("events-per-sec").innerText = data.events_per_sec;
-    document.getElementById("workers").innerText = data.workers;
+        ws.onmessage = (event) => {
 
-    document.getElementById("clients").innerText =
-        data.clients
+            let data;
 
-    document.getElementById("lat").innerText =
-        formatLatency(data.avg_processing_latency)
+            try {
+                data = JSON.parse(event.data);
+            } catch (err) {
+                console.error("Invalid JSON:", err);
+                return;
+            }
 
-    document.getElementById("ws").innerText =
-        data.websocket_latency.toFixed(2) + " ms"
+            updateDashboard(data);
+        };
 
-    let rows = ""
+        ws.onerror = (error) => {
+            console.error("WebSocket error:", error);
+        };
 
-    for (const [category, value] of Object.entries(data.revenue_by_category)) {
-
-        rows += `
-        <tr>
-            <td>${category}</td>
-            <td>${formatRevenue(value)}</td>
-        </tr>
-        `
+        ws.onclose = () => {
+            console.log("WebSocket disconnected. Reconnecting in 3 seconds...");
+            setTimeout(connectWebSocket, 3000);
+        };
     }
 
-    document.getElementById("revcat").innerHTML = rows
-}
+    connectWebSocket();
 
-ws.onerror = (error) => {
-    console.log("WebSocket error:", error)
-}
+    const rateSlider = document.getElementById("eventRate");
+    const rateInput = document.getElementById("eventRateInput");
 
-ws.onclose = () => {
-    console.log("WebSocket disconnected")
-}
+    if (rateSlider && rateInput) {
+
+        rateSlider.addEventListener("input", () => {
+            rateInput.value = rateSlider.value;
+        });
+
+        rateInput.addEventListener("input", () => {
+            rateSlider.value = rateInput.value;
+        });
+    }
+
+    function updateDashboard(data) {
+
+        setText("gen", formatNumber(data.events_generated));
+        setText("proc", formatNumber(data.events_processed));
+        setText("queue", formatNumber(data.queue_backlog));
+        setText("rev", formatRevenue(data.revenue));
+        setText("events-per-sec", formatNumber(data.events_per_sec));
+        setText("workers", data.workers);
+        setText("clients", data.clients);
+        setText("lat", formatLatency(data.avg_processing_latency));
+        setText("ws", formatLatency(data.websocket_latency));
+
+        const table = document.getElementById("revcat");
+
+        if (!table) return;
+
+        let rows = "";
+
+        if (data.revenue_by_category) {
+
+            for (const [category, value] of Object.entries(data.revenue_by_category)) {
+
+                rows += `
+                <tr>
+                    <td>${category}</td>
+                    <td>${formatRevenue(value)}</td>
+                </tr>
+                `;
+            }
+        }
+
+        table.innerHTML = rows;
+    }
+
+    function setText(id, value) {
+        const el = document.getElementById(id);
+        if (el) el.innerText = value;
+    }
+
+    function formatNumber(value) {
+        return Number(value || 0).toLocaleString();
+    }
+
+    function formatRevenue(value) {
+        return new Intl.NumberFormat("en-IN", {
+            style: "currency",
+            currency: "INR",
+            maximumFractionDigits: 2
+        }).format(Number(value || 0));
+    }
+
+    function formatLatency(value) {
+        return Number(value || 0).toFixed(2) + " ms";
+    }
+
+    const applyBtn = document.getElementById("applyConfig");
+
+    if (applyBtn) {
+
+        applyBtn.addEventListener("click", async () => {
+
+            const rate = Number(rateInput.value);
+            const workers = Number(document.getElementById("workerCount").value);
+
+            try {
+
+                const res = await fetch(CONFIG_URL, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        event_rate: rate,
+                        workers: workers
+                    })
+                });
+
+                if (!res.ok) {
+                    throw new Error("Server returned " + res.status);
+                }
+
+                const data = await res.json();
+
+                console.log("Config updated:", data);
+
+            } catch (err) {
+                console.error("Config update failed:", err);
+            }
+        });
+    }
+
+});

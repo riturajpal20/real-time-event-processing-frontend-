@@ -2,6 +2,7 @@
 <html>
 
 <head>
+<meta charset="UTF-8">
 <title>Real-Time Event Processing Dashboard</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -9,6 +10,51 @@
 <body>
 
 <h1 class="title">Real-Time Event Processing Dashboard</h1>
+
+<h2 class="section-title">System Controls</h2>
+
+<div class="controls">
+
+<div class="control">
+<label>Event Rate</label>
+
+<input
+type="range"
+id="eventRate"
+min="1000"
+max="100000"
+step="1000"
+value="3000"
+>
+
+<input
+type="number"
+id="eventRateInput"
+min="1000"
+max="100000"
+step="1000"
+value="3000"
+>
+
+</div>
+
+<div class="control">
+<label>Worker Count</label>
+
+<input
+type="number"
+id="workerCount"
+min="1"
+max="50"
+value="6"
+>
+
+</div>
+
+<button id="applyConfig">Apply Configuration</button>
+
+</div>
+
 
 <div class="metrics-grid">
 
@@ -31,14 +77,15 @@
 <h3>Total Revenue</h3>
 <p id="rev">0</p>
 </div>
+
 <div class="card">
-    <h3>Events/sec</h3>
-    <p id="events-per-sec">0</p>
+<h3>Events/sec</h3>
+<p id="events-per-sec">0</p>
 </div>
 
 <div class="card">
-    <h3>Workers</h3>
-    <p id="workers">0</p>
+<h3>Workers</h3>
+<p id="workers">0</p>
 </div>
 
 <div class="card">
@@ -76,5 +123,4 @@
 <script src="dashboard.js"></script>
 
 </body>
-
 </html>
